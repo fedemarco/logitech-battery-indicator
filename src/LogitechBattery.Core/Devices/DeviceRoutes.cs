@@ -46,20 +46,21 @@ internal sealed class DeviceRoutes
     /// </summary>
     public void ForgetSkippedSlots() => _slotsWithoutBattery.Clear();
 
-    public void Drop(BatteryTarget route) => KeepRoutes(other => other != route);
+    public void Drop(BatteryTarget droppedRoute) => DropRoutesWhere(route => route == droppedRoute);
 
-    public void DropRoutesOn(IHidPpChannel channel) => KeepRoutes(route => route.Channel != channel);
+    public IReadOnlyList<BatteryTarget> DropRoutesOn(IHidPpChannel channel) => DropRoutesWhere(route => route.Channel == channel);
 
-    public void DropRoutesOnClosedChannels() => KeepRoutes(route => !route.Channel.IsClosed);
+    public IReadOnlyList<BatteryTarget> DropRoutesOnClosedChannels() => DropRoutesWhere(route => route.Channel.IsClosed);
 
     // A dropped route may free the way for a second route to the same device, so those slots are probed again.
-    private void KeepRoutes(Func<BatteryTarget, bool> keep)
+    private IReadOnlyList<BatteryTarget> DropRoutesWhere(Func<BatteryTarget, bool> shouldDrop)
     {
-        var kept = _routes.Where(keep).ToArray();
-        if (kept.Length == _routes.Length)
-            return;
-        _routes = kept;
+        var dropped = _routes.Where(shouldDrop).ToList();
+        if (dropped.Count == 0)
+            return dropped;
+        _routes = _routes.Except(dropped).ToArray();
         _slotsOfRoutedDevices.Clear();
+        return dropped;
     }
 
     /// <summary>Probes every slot that has no route yet. Returns the channels that failed (e.g. unplugged) while doing so.</summary>

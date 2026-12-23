@@ -55,6 +55,34 @@ public class DeviceRoutesTests
     }
 
     [Fact]
+    public void Dropping_the_routes_on_closed_channels_returns_only_those_routes()
+    {
+        var cable = new FakeHidPpChannel("cable").With(CableIndex, Mouse(MouseUnitId));
+        var receiver = new FakeHidPpChannel("receiver").With(FirstSlot, Mouse(OtherUnitId));
+        var routes = new DeviceRoutes();
+        routes.Discover([cable, receiver], CancellationToken.None);
+        cable.IsClosed = true;
+
+        var droppedRoutes = routes.DropRoutesOnClosedChannels();
+
+        Assert.Same(cable, Assert.Single(droppedRoutes).Channel);
+        Assert.Same(receiver, Assert.Single(routes.All).Channel);
+    }
+
+    [Fact]
+    public void Dropping_the_routes_on_a_receiver_returns_every_device_on_it()
+    {
+        var receiver = new FakeHidPpChannel("receiver").With(FirstSlot, Mouse(MouseUnitId)).With(SecondSlot, Mouse(OtherUnitId));
+        var routes = new DeviceRoutes();
+        routes.Discover([receiver], CancellationToken.None);
+
+        var droppedRoutes = routes.DropRoutesOn(receiver);
+
+        Assert.Equal([FirstSlot, SecondSlot], droppedRoutes.Select(route => route.DeviceIndex));
+        Assert.Empty(routes.All);
+    }
+
+    [Fact]
     public void The_name_of_a_device_found_is_known_by_its_slot()
     {
         var routes = DiscoverMouseOnFirstSlot(out var channel);

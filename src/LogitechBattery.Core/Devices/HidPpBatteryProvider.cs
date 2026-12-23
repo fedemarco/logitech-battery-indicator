@@ -111,7 +111,7 @@ public sealed class HidPpBatteryProvider : IBatteryProvider
         if (_rediscover || _channels.AnyClosed)
             RefreshChannelsForRediscovery(cancellationToken);
 
-        _routes.DropRoutesOnClosedChannels();
+        ForgetDevicesOn(_routes.DropRoutesOnClosedChannels());
         var channelLost = LoseChannels(_routes.Discover(_channels.All, cancellationToken));
         var statuses = new Dictionary<DeviceId, BatteryStatus?>();
         channelLost |= ReadRoutedDevices(now, statuses, cancellationToken);
@@ -234,15 +234,14 @@ public sealed class HidPpBatteryProvider : IBatteryProvider
         // Discovery and routes know only the interface; every channel they get is one of ours.
         if (lostChannel is HidPpChannel channel)
             _channels.Remove(channel);
-        ForgetDevicesOn(lostChannel);
-        _routes.DropRoutesOn(lostChannel);
+        ForgetDevicesOn(_routes.DropRoutesOn(lostChannel));
         _rediscover = true;
     }
 
     // A status from before the channel was lost must never be kept as current.
-    private void ForgetDevicesOn(IHidPpChannel channel)
+    private void ForgetDevicesOn(IReadOnlyList<BatteryTarget> lostRoutes)
     {
-        foreach (var route in _routes.All.Where(route => route.Channel == channel))
+        foreach (var route in lostRoutes)
         {
             _answerTolerance.Forget(route.Device.Id);
             _linkDowns.Forget(route.Slot);
